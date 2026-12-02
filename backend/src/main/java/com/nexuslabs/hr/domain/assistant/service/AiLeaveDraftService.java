@@ -197,6 +197,8 @@ public class AiLeaveDraftService {
             question = "반차는 하루만 쓸 수 있습니다. 반차를 쓸 날짜 하루를 알려 주세요.";
         } else if (halfDay == null && ex.missing().contains("halfDay")) {
             question = "오전 반차인가요, 오후 반차인가요?";
+        } else if (reason == null) {
+            question = "휴가 사유를 알려 주세요.";
         }
         return new Merged(typeId, knownTypeName != null ? knownTypeName : typeName, start, end, halfDay, reason,
                 question);

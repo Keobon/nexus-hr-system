@@ -76,7 +76,8 @@ public class AiLeaveDraft extends BaseTimeEntity {
     }
 
     public boolean complete() {
-        return leaveTypeId != null && startDate != null && endDate != null;
+        // AI 초안은 사유까지 있어야 올릴 수 있다(2026-12-02) — 일반 휴가 신청 화면은 사유가 선택
+        return leaveTypeId != null && startDate != null && endDate != null && reason != null && !reason.isBlank();
     }
 
     public void expire() {
