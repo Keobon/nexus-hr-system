@@ -17,6 +17,8 @@ import java.util.regex.Pattern;
  *   <li>휴가 종류: 회사 휴가 종류 이름이 문장에 있으면(긴 이름 먼저). 없는데 "반차"면 연차.</li>
  *   <li>반차: "오전" → AM, "오후" → PM, "반차"만 있으면 missing 에 halfDay.</li>
  *   <li>사유 · 목적: "… 때문에" · "…(으)로 인해" 앞부분에서 날짜 · 시각 · 목적지를 뺀 것.</li>
+ *   <li>휴가 사유는 그다음 쉼표 뒤("12월 21일 연차, 가족 여행" → 가족 여행). 고치는 중(지금 초안 있음)에 날짜 · 종류 · 반차 말이 없는
+ *       답은 문장 전체("가족 여행") — 서버가 사유를 되물은 뒤의 답.</li>
  *   <li>분류: 연장 · 야근 · 잔업 → OVERTIME, 출장 → BUSINESS_TRIP, 휴가 · 연차 · 반차 · 병가 → LEAVE, 그 밖에 UNKNOWN.</li>
  *   <li>연장근무 시각: "19:00~22:00" 그대로, "7시부터 10시까지"처럼 오전 · 오후 표시가 없는 1–11시는 오후.</li>
  *   <li>출장: "부산 출장" · "부산으로 출장"의 앞 단어가 목적지("출장"이 없으면 문장 속 아는 지명), 아는 국내 · 해외 지명이면 출장 종류,
@@ -85,7 +87,15 @@ public class FakeLlmClient implements LlmClient {
             halfDay = "NONE";
         }
 
-        return new LeaveExtraction(type, start, end, halfDay, reason(message), missing, null);
+        String reason = reason(message);
+        if (reason == null) {
+            reason = afterComma(message);
+        }
+        if (reason == null && prompt.current() != null && type == null && dates.isEmpty() && halfDay == null
+                && missing.isEmpty()) {
+            reason = edge(message);
+        }
+        return new LeaveExtraction(type, start, end, halfDay, reason, missing, null);
     }
 
     @Override
@@ -200,6 +210,18 @@ public class FakeLlmClient implements LlmClient {
         }
         String reason = REASON_EDGE.matcher(DATE.matcher(m.group(1)).replaceAll(" ")).replaceAll("").strip();
         return reason.isEmpty() ? null : reason;
+    }
+
+    /** 쉼표 뒤에서 날짜를 뺀 것. 쉼표가 없거나 비면 null. */
+    private static String afterComma(String message) {
+        Matcher m = AFTER_COMMA.matcher(message);
+        return m.find() ? edge(DATE.matcher(m.group(1)).replaceAll(" ")) : null;
+    }
+
+    /** 앞뒤 군더더기(공백 · 쉼표 · "에" 등)를 뺀 것. 비면 null. */
+    private static String edge(String s) {
+        String t = REASON_EDGE.matcher(s.replaceAll("\\s+", " ")).replaceAll("").strip();
+        return t.isEmpty() ? null : t;
     }
 
     /** pattern 의 첫 그룹에서 날짜 · 시각 · 연장근무 낱말을 뺀 것. 비면 null. */

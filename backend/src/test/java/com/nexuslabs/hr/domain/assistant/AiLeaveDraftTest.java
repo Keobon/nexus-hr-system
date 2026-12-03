@@ -95,7 +95,7 @@ class AiLeaveDraftTest {
 
     @Test
     void 종류가_없으면_NEED_INFO로_되묻고_답하면_READY() throws Exception {
-        ResultActions first = draft(org.cho, "3/11에 쉬고 싶어", null)
+        ResultActions first = draft(org.cho, "3/11에 이사 때문에 쉬고 싶어", null)
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("NEED_INFO"))
                 .andExpect(jsonPath("$.data.question", notNullValue()))
@@ -114,13 +114,47 @@ class AiLeaveDraftTest {
     void 없는_종류나_오전_오후를_모르는_반차는_되묻는다() throws Exception {
         draft(org.cho, "3/11 안식 휴가 쓸게", null)
                 .andExpect(jsonPath("$.data.status").value("NEED_INFO"));
-        long id = draftId(draft(org.cho, "3/11 반차 쓸게", null)
+        long id = draftId(draft(org.cho, "3/11 반차 쓸게, 병원 진료", null)
                 .andExpect(jsonPath("$.data.status").value("NEED_INFO"))
                 .andExpect(jsonPath("$.data.question").value("오전 반차인가요, 오후 반차인가요?")));
         draft(org.cho, "오후로", id)
                 .andExpect(jsonPath("$.data.status").value("READY"))
                 .andExpect(jsonPath("$.data.draft.halfDay").value("PM"))
                 .andExpect(jsonPath("$.data.preview.days").value(0.5));
+    }
+
+    @Test
+    void 사유가_없으면_NEED_INFO로_사유를_묻고_답하면_READY() throws Exception {
+        long id = draftId(draft(org.cho, "3/11 연차", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("NEED_INFO"))
+                .andExpect(jsonPath("$.data.question").value("휴가 사유를 알려 주세요."))
+                .andExpect(jsonPath("$.data.draft.leaveTypeName").value("연차"))
+                .andExpect(jsonPath("$.data.draft.startDate").value("2030-03-11"))
+                .andExpect(jsonPath("$.data.draft.reason").doesNotExist()));
+        draft(org.cho, "가족 여행", id)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("READY"))
+                .andExpect(jsonPath("$.data.draft.reason").value("가족 여행"))
+                .andExpect(jsonPath("$.data.draft.startDate").value("2030-03-11"));
+    }
+
+    @Test
+    void 쉼표_뒤를_사유로_받아_READY() throws Exception {
+        draft(org.cho, "3/11 연차, 가족 여행", null)
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.status").value("READY"))
+                .andExpect(jsonPath("$.data.draft.reason").value("가족 여행"));
+    }
+
+    @Test
+    void 사유가_없는_초안은_확인할_수_없다() throws Exception {
+        long id = draftId(draft(org.cho, "3/11 연차", null));
+        action(org.cho, id, "confirm").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.error.code").value("INVALID_STATE"));
+        assertThat(draftStatus(id)).isEqualTo("DRAFT");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM leave_request WHERE company_id = ?", Long.class, cid))
+                .isZero();
     }
 
     @Test

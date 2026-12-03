@@ -58,6 +58,26 @@ class LlmClientTest {
     }
 
     @Test
+    void 가짜_클라이언트는_쉼표_뒤를_휴가_사유로_본다() {
+        assertThat(fake("12월 21일 연차, 가족 여행"))
+                .isEqualTo(new LeaveExtraction("연차", "2030-12-21", "2030-12-21", null, "가족 여행", List.of(), null));
+        assertThat(fake("12월 21일 연차").reason()).isNull();
+    }
+
+    @Test
+    void 가짜_클라이언트는_되묻는_중_다른_값_없는_답을_사유로_본다() {
+        LeaveExtractionPrompt.Current current = new LeaveExtractionPrompt.Current("연차", TODAY.plusDays(7),
+                TODAY.plusDays(7), null, null);
+        assertThat(new FakeLlmClient().extractLeave(new LeaveExtractionPrompt(TODAY, TYPES, "가족 여행", current))
+                .reason()).isEqualTo("가족 여행");
+        // 반차 · 날짜 · 종류를 고치는 답은 사유가 아니다
+        assertThat(new FakeLlmClient().extractLeave(new LeaveExtractionPrompt(TODAY, TYPES, "오후로", current))
+                .reason()).isNull();
+        assertThat(new FakeLlmClient().extractLeave(new LeaveExtractionPrompt(TODAY, TYPES, "3/12로 바꿔줘", current))
+                .reason()).isNull();
+    }
+
+    @Test
     void 꺼져_있으면_분류_연장근무_출장도_AI_UNAVAILABLE() {
         LlmClient off = LlmClient.DISABLED;
         assertThatThrownBy(() -> off.classify(TODAY, "연차"))

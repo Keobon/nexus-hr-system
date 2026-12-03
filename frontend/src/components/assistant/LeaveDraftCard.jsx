@@ -1,4 +1,5 @@
 // AI 휴가 초안 확인 카드 — 종류 · 날짜(요일 · 반차) · 사유 · 일수 · 사용 후 잔여 · 승인선. [올리기]를 눌러야 실제로 신청된다.
+// 사유가 비면 [올리기]를 끈다 — 서버도 사유가 없으면 되묻고(NEED_INFO) 확인을 거절한다(2026-12-02)
 // 뼈대(헤더 띠 · 행 · 승인선 · 버튼 · 안내문)는 DraftCardShell — 여기서는 휴가 행과 오류 문구만 만든다
 import { labelOf } from '../../constants/labels';
 import { formatDate, formatDays } from '../../utils/format';
@@ -32,6 +33,7 @@ export default function LeaveDraftCard({ data, ...actions }) {
     </>
   );
   // 잔여 부족은 미리보기 숫자를 넣어 휴가 신청 화면과 같은 문장으로
+  const noReason = !draft.reason;
   const problems = problemMessages(data, {
     details: (code) =>
       code === 'LEAVE_INSUFFICIENT_BALANCE' && preview?.balance
@@ -49,8 +51,8 @@ export default function LeaveDraftCard({ data, ...actions }) {
         ['일수 · 사용 후 잔여', usage],
       ]}
       steps={preview ? preview.steps : null}
-      invalid={status === 'INVALID'}
-      problems={problems}
+      invalid={status === 'INVALID' || noReason}
+      problems={noReason ? [...problems, '휴가 사유를 알려 주세요.'] : problems}
       {...actions}
     />
   );
